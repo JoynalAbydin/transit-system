@@ -111,7 +111,7 @@ function generateTransitHTML(record, letters, rowsPerPage = 6, mergeAcrossRecord
      multi-line text-এর মাঝে কোনো gap নেই
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   */
-  const COL = { serial:'6%', letter:'20%', date:'14%', addr:'42%', sig:'18%' };
+  const COL = { serial:'6%', letter:'21%', date:'16%', addr:'39%', sig:'18%' };
 
   const css = `
     @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@400;700&display=swap');
@@ -122,7 +122,7 @@ function generateTransitHTML(record, letters, rowsPerPage = 6, mergeAcrossRecord
     .page{
       width:210mm;
       height:297mm;
-      padding:8mm 8mm 6mm 8mm;
+      padding:8mm 6mm 6mm 6mm;
       page-break-after:always;
       display:flex;
       flex-direction:column;
