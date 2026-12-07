@@ -2,7 +2,7 @@ const express = require('express');
 const crypto  = require('crypto');
 const router  = express.Router();
 const { getDb } = require('../database/db');
-const { authMiddleware } = require('../middleware/auth');
+const { authMiddleware, adminMiddleware } = require('../middleware/auth');
 
 // ── Helper: fetch single record with letters+addresses ──
 async function fetchFull(db, id) {
@@ -238,8 +238,8 @@ router.patch('/:id/description', authMiddleware, async (req, res) => {
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
 
-// ── DELETE ──
-router.delete('/:id', authMiddleware, async (req, res) => {
+// ── DELETE (শুধু অ্যাডমিন) ──
+router.delete('/:id', authMiddleware, adminMiddleware, async (req, res) => {
   const db = getDb();
   try {
     const row = await db.execute({ sql: 'SELECT id FROM records WHERE id = ?', args: [req.params.id] });

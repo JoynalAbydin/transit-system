@@ -1,11 +1,40 @@
 require('dotenv').config();
 const express = require('express');
 const cors    = require('cors');
+const helmet  = require('helmet');
+const rateLimit = require('express-rate-limit');
 require('./middleware/auth');   // JWT_SECRET না থাকলে এখানেই (DB-র আগে) server বন্ধ হবে
 const { initDb } = require('./database/db');
 
 const app  = express();
 const PORT = process.env.PORT || 5000;
+
+// Render-এর মতো reverse proxy-এর পেছনে থাকলে client-এর আসল IP পেতে এটি দরকার
+// (না হলে rate-limit সবাইকে এক IP হিসেবে দেখে, অথবা ভুল IP নিয়ে ব্লক করবে)
+app.set('trust proxy', 1);
+
+// ── নিরাপত্তা HTTP হেডার (XSS/clickjacking/MIME-sniffing ইত্যাদি প্রতিরোধ) ──
+app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+
+// ── লগইনে brute-force আটকাতে rate limit: এক IP থেকে ১৫ মিনিটে সর্বোচ্চ ১০ বার ──
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  message: { error: 'অনেকবার ভুল চেষ্টা হয়েছে। ১৫ মিনিট পর আবার চেষ্টা করুন।' }
+});
+
+// ── সব API-তে general rate limit (অস্বাভাবিক বট/স্ক্রিপ্ট আটকাতে) ──
+const apiLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000,
+  limit: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'অনুরোধের সংখ্যা বেশি হয়ে গেছে। একটু পরে আবার চেষ্টা করুন।' }
+});
+app.use('/api/', apiLimiter);
 
 // ── CORS: শুধু FRONTEND_URL-এ দেওয়া ঠিকানা থেকে ব্রাউজার request চলবে ──
 // FRONTEND_URL = https://username.github.io   (একাধিক হলে comma দিয়ে; শেষে / বা path নয়)
@@ -35,6 +64,7 @@ app.get('/api/health', (req, res) => res.json({ status: 'ok', time: new Date() }
 initDb().then(() => {
   console.log('✅ Database ready');
 
+  app.use('/api/auth/login',  loginLimiter);
   app.use('/api/auth',        require('./routes/auth'));
   app.use('/api/users',       require('./routes/users'));
   app.use('/api/records',     require('./routes/records').router);

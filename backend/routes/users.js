@@ -16,6 +16,7 @@ router.post('/', authMiddleware, adminMiddleware, async (req, res) => {
   try {
     const { username, password, role, full_name } = req.body;
     if (!username || !password || !role) return res.status(400).json({ error: 'Username, password, and role required' });
+    if (password.length < 8) return res.status(400).json({ error: 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে' });
     const db  = getDb();
     const existing = await db.execute({ sql: 'SELECT id FROM users WHERE username = ?', args: [username] });
     if (existing.rows.length > 0) return res.status(409).json({ error: 'Username already exists' });
@@ -43,6 +44,7 @@ router.put('/:id/password', authMiddleware, async (req, res) => {
     if (!isAdmin && !isSelf) return res.status(403).json({ error: 'Forbidden' });
     const { password } = req.body;
     if (!password) return res.status(400).json({ error: 'Password required' });
+    if (password.length < 8) return res.status(400).json({ error: 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে' });
     const hash = bcrypt.hashSync(password, 10);
     await getDb().execute({ sql: 'UPDATE users SET password = ? WHERE id = ?', args: [hash, req.params.id] });
     res.json({ message: 'Password updated' });
