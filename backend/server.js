@@ -36,15 +36,26 @@ app.use((req, res, next) => {
   next();
 });
 
-// ── লগইনে brute-force আটকাতে rate limit: এক IP থেকে ১৫ মিনিটে সর্বোচ্চ ১০ বার ──
-const loginLimiter = rateLimit({
+// ── লগইনে brute-force আটকাতে: ১৫ মিনিটে সর্বোচ্চ ৩ বার ভুল চেষ্টা, তারপর ১৫ মিনিট ব্লক ──
+// দুটো আলাদা গণনা চলে (যেকোনো একটা পূর্ণ হলেই ব্লক):
+//  ১) ব্যবহারকারীর নাম ধরে — Render-এর প্রক্সিতে IP বদলে গেলেও এটা কাজ করে
+//  ২) IP ধরে — একই জায়গা থেকে অনেক আলাদা নাম চেষ্টা আটকায়
+// শুধু ভুল চেষ্টা গোনা হয় (সফল লগইন গোনা হয় না)।
+const LOGIN_MAX_FAILS = 3;
+const loginLimiterOpts = {
   windowMs: 15 * 60 * 1000,
-  limit: 10,
+  limit: LOGIN_MAX_FAILS,
   standardHeaders: true,
   legacyHeaders: false,
   skipSuccessfulRequests: true,
-  message: { error: 'অনেকবার ভুল চেষ্টা হয়েছে। ১৫ মিনিট পর আবার চেষ্টা করুন।' }
+  message: { error: 'অনেকবার ভুল চেষ্টা হয়েছে। ১৫ মিনিট পর আবার চেষ্টা করুন।' },
+};
+const loginUserLimiter = rateLimit({
+  ...loginLimiterOpts,
+  keyGenerator: (req) => 'u:' + String(req.body?.username ?? '').trim().toLowerCase().slice(0, 64),
+  validate: { keyGeneratorIpFallback: false },
 });
+const loginIpLimiter = rateLimit(loginLimiterOpts);
 
 // ── সব API-তে general rate limit (অস্বাভাবিক বট/স্ক্রিপ্ট আটকাতে) ──
 const apiLimiter = rateLimit({
@@ -84,7 +95,7 @@ app.get('/api/health', (req, res) => res.json({ status: 'ok', time: new Date() }
 initDb().then(() => {
   console.log('✅ Database ready');
 
-  app.use('/api/auth/login',  loginLimiter);
+  app.use('/api/auth/login',  loginUserLimiter, loginIpLimiter);
   app.use('/api/auth',        require('./routes/auth'));
   app.use('/api/users',       require('./routes/users'));
   app.use('/api/records',     require('./routes/records').router);
