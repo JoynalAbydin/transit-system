@@ -14,7 +14,27 @@ const PORT = process.env.PORT || 5000;
 app.set('trust proxy', 1);
 
 // ── নিরাপত্তা HTTP হেডার (XSS/clickjacking/MIME-sniffing ইত্যাদি প্রতিরোধ) ──
-app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+// এই সার্ভার শুধু JSON ও PDF পাঠায় (কোনো HTML/স্ক্রিপ্ট নয়), তাই CSP সবচেয়ে কড়া রাখা যায়।
+app.use(helmet({
+  contentSecurityPolicy: {
+    useDefaults: false,
+    directives: {
+      defaultSrc:     ["'none'"],
+      frameAncestors: ["'none'"],   // কেউ এই API ফ্রেমে ঢুকাতে পারবে না
+      baseUri:        ["'none'"],
+      formAction:     ["'none'"],
+    },
+  },
+  frameguard:      { action: 'deny' },                               // X-Frame-Options: DENY
+  referrerPolicy:  { policy: 'strict-origin-when-cross-origin' },    // Referrer-Policy
+  crossOriginResourcePolicy: { policy: 'cross-origin' },             // ফ্রন্টএন্ড (github.io) থেকে PDF/JSON নিতে দরকার
+  // X-Content-Type-Options: nosniff — helmet নিজেই দেয়
+}));
+// Permissions-Policy (helmet-এ নেই, তাই হাতে)
+app.use((req, res, next) => {
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
 
 // ── লগইনে brute-force আটকাতে rate limit: এক IP থেকে ১৫ মিনিটে সর্বোচ্চ ১০ বার ──
 const loginLimiter = rateLimit({
