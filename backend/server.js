@@ -42,20 +42,33 @@ app.use((req, res, next) => {
 //  ২) IP ধরে — একই জায়গা থেকে অনেক আলাদা নাম চেষ্টা আটকায়
 // শুধু ভুল চেষ্টা গোনা হয় (সফল লগইন গোনা হয় না)।
 const LOGIN_MAX_FAILS = 3;
+// ব্লক হলে ফ্রন্টএন্ডকে জানানো হয় কত সেকেন্ড পর আবার চেষ্টা করা যাবে
+const loginBlockedHandler = (req, res) => {
+  const resets = [req.loginUserRL?.resetTime, req.loginIpRL?.resetTime].filter(Boolean).map(d => d.getTime());
+  const resetAt = resets.length ? Math.max(...resets) : Date.now() + 15 * 60 * 1000;
+  const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
+  res.status(429).json({
+    error: 'অনেকবার ভুল চেষ্টা হয়েছে। লগইন সাময়িকভাবে বন্ধ।',
+    code: 'LOGIN_BLOCKED',
+    retryAfterSeconds,
+    maxAttempts: LOGIN_MAX_FAILS,
+  });
+};
 const loginLimiterOpts = {
   windowMs: 15 * 60 * 1000,
   limit: LOGIN_MAX_FAILS,
   standardHeaders: true,
   legacyHeaders: false,
   skipSuccessfulRequests: true,
-  message: { error: 'অনেকবার ভুল চেষ্টা হয়েছে। ১৫ মিনিট পর আবার চেষ্টা করুন।' },
+  handler: loginBlockedHandler,
 };
 const loginUserLimiter = rateLimit({
   ...loginLimiterOpts,
+  requestPropertyName: 'loginUserRL',   // routes/auth.js এখান থেকে বাকি চেষ্টা সংখ্যা পড়ে
   keyGenerator: (req) => 'u:' + String(req.body?.username ?? '').trim().toLowerCase().slice(0, 64),
   validate: { keyGeneratorIpFallback: false },
 });
-const loginIpLimiter = rateLimit(loginLimiterOpts);
+const loginIpLimiter = rateLimit({ ...loginLimiterOpts, requestPropertyName: 'loginIpRL' });
 
 // ── সব API-তে general rate limit (অস্বাভাবিক বট/স্ক্রিপ্ট আটকাতে) ──
 const apiLimiter = rateLimit({
