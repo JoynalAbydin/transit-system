@@ -157,7 +157,12 @@ export default function LoginPage() {
           </form>
 
           <div className="mt-6 pt-5 border-t border-white/10 text-center">
-
+            <a
+              href={`${process.env.PUBLIC_URL}/contact.html?from=login`}
+              className="text-yellow-300 hover:text-yellow-200 text-sm font-medium underline underline-offset-4"
+            >
+              🆘 সাহায্য / পিন রিসেট
+            </a>
           </div>
         </div>
       </div>

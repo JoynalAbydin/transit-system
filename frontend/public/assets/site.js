@@ -2,12 +2,10 @@
 
 /* ------------------------------------------------------------------
    কনফিগারেশন (শুধু এখানেই বদলাতে হবে)
-   alias: FormSubmit প্রথমবার নিশ্চিত করার পর যে random কোড পাঠায় (যেমন "a1b2c3d4e5...")
-          সেটি এখানে বসালে ইমেইল ঠিকানা আর কোথাও থাকবে না।
-          ফাঁকা থাকলে নিচের ডিফল্ট প্রাপক ব্যবহার হবে।
+   endpoint: বার্তা bd Chat সার্ভারে জমা হয়; অ্যাডমিন প্যানেলের "আবেদন" ট্যাবে দেখা যায়।
    ------------------------------------------------------------------ */
 var CONTACT_CONFIG = {
-  alias: '',
+  endpoint: 'https://bd-chat-r929.onrender.com/api/requests',
   cooldownSeconds: 20,      // এক বার পাঠানোর পর আবার পাঠাতে অপেক্ষা
   maxMessageLength: 2000
 };
@@ -99,11 +97,11 @@ var CONTACT_CONFIG = {
   if (form) {
     var statusEl = $('#form-status'), btn = $('#send-btn'), msg = $('#f-message'), counter = $('#msg-count');
     var lastSent = 0;
-
-    function endpoint() {
-      // ইমেইল ঠিকানা সরাসরি HTML-এ নেই; alias থাকলে ঠিকানা কোথাও থাকে না।
-      var id = CONTACT_CONFIG.alias || ['joyjannat81', 'gmail.com'].join('@');
-      return 'https://formsubmit.co/ajax/' + id;
+    // লগইন পেজ থেকে এলে বিষয় আগে থেকে বাছাই থাকবে
+    var fromLogin = /[?&]from=login\b/.test(location.search);
+    if (fromLogin) {
+      $('#f-topic').value = 'পিন / পাসওয়ার্ড রিসেট';
+      msg.placeholder = 'আপনার ব্যবহারকারী নাম ও সমস্যাটি লিখুন। পুরনো বা নতুন পিন/পাসওয়ার্ড লিখবেন না।';
     }
 
     function show(type, text) {
@@ -135,7 +133,7 @@ var CONTACT_CONFIG = {
 
       var name = $('#f-name').value.trim(),
           email = $('#f-email').value.trim(),
-          phone = $('#f-phone').value.trim(),
+          phone = $('#f-phone').value.replace(/[০-৯]/g, function (d) { return '০১২৩৪৫৬৭৮৯'.indexOf(d); }).replace(/[\s-]/g, '').replace(/^\+?88/, ''),
           topic = $('#f-topic').value,
           message = msg.value.trim();
 
@@ -143,33 +141,26 @@ var CONTACT_CONFIG = {
       ok = setInvalid('f-name', name.length < 2) && ok;
       ok = setInvalid('f-email', !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) && ok;
       ok = setInvalid('f-message', message.length < 10) && ok;
+      if (phone && !/^\d{11}$/.test(phone)) { show('bad', 'ফোন নাম্বার ১১ সংখ্যার দিন, অথবা ঘরটি খালি রাখুন।'); return; }
       if (!ok) { show('bad', 'দয়া করে লাল চিহ্নিত ঘরগুলো ঠিক করে আবার চেষ্টা করুন।'); return; }
 
       var wait = CONTACT_CONFIG.cooldownSeconds - Math.floor((Date.now() - lastSent) / 1000);
       if (lastSent && wait > 0) { show('info', 'আবার পাঠানোর আগে আর ' + wait + ' সেকেন্ড অপেক্ষা করুন।'); return; }
 
       btn.disabled = true; btn.classList.add('loading');
-      show('info', 'পাঠানো হচ্ছে…');
+      show('info', 'পাঠানো হচ্ছে… এক মিনিট পর্যন্ত সময় লাগতে পারে।');
 
-      fetch(endpoint(), {
+      fetch(CONTACT_CONFIG.endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: name,
-          email: email,                 // উত্তর দেওয়ার জন্য (Reply-To)
-          phone: phone || '—',
-          topic: topic,
-          message: message,
-          _subject: '[ট্রানজিট ব্যবস্থাপনা] ' + topic + ' — ' + name,
-          _replyto: email,
-          _template: 'table',
-          _captcha: 'false'
+          source: fromLogin ? 'transit-login' : 'transit-contact',
+          name: name, email: email, mobile: phone, type: topic, details: message
         })
       })
         .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
         .then(function (res) {
-          var success = res.ok && (res.data.success === true || res.data.success === 'true');
-          if (!success) throw new Error((res.data && res.data.message) || 'send failed');
+          if (!res.ok) { show('bad', res.data.error || 'বার্তা পাঠানো যায়নি।'); return; }
           lastSent = Date.now();
           form.reset(); if (counter) counter.textContent = '0 / ' + CONTACT_CONFIG.maxMessageLength;
           show('ok', '✅ ধন্যবাদ! আপনার বার্তা পাঠানো হয়েছে। প্রয়োজনে দেওয়া ইমেইলে আপনার সাথে যোগাযোগ করা হবে।');
