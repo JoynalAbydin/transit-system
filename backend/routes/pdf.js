@@ -396,7 +396,6 @@ function generateEnvelopeHTML(record, letters, mergeAcrossRecords = false) {
     const prefixedEnvNums = prefixLetter(e.nums);
 
     // ── letter_type logic ──
-    const lt = (e.letter_type || '').trim();
     // Group A: above env-top AND below address (dual placement)
     const groupA = ['গোপনীয়','অতি গোপনীয়','Restricted','Confidential','Secret','Top Secret'];
     // Group B: above env-top only (single)
@@ -410,18 +409,22 @@ function generateEnvelopeHTML(record, letters, mergeAcrossRecords = false) {
     let aboveTopRight  = '';
     let belowAddrCenter = '';
 
-    if (lt && groupA.includes(lt)) {
-      aboveTopCenter = `<div class="lt-center">${lt}</div>`;
-      belowAddrCenter = `<div class="lt-center">${lt}</div>`;
-    } else if (lt && groupB.includes(lt)) {
-      aboveTopCenter = `<div class="lt-center">${lt}</div>`;
-    } else if (lt && groupC.includes(lt)) {
-      const parts = lt.split('/');
-      const line1 = parts[0].trim();
-      const line2 = (parts[1] || '').trim();
-      aboveTopCenter = `<div class="lt-center lt-twoline"><div>${line1}</div><div>${line2}</div></div>`;
-    } else if (lt && groupD.includes(lt)) {
-      aboveTopRight = `<div class="lt-right">${lt}</div>`;
+    // একাধিক ধরন থাকলে প্রতিটি নিজ নিজ জায়গায়, একটির নিচে আরেকটি
+    for (const type of (e.letter_types || [])) {
+      const lt = String(type).trim();
+      if (groupA.includes(lt)) {
+        aboveTopCenter += `<div class="lt-center">${lt}</div>`;
+        belowAddrCenter += `<div class="lt-center">${lt}</div>`;
+      } else if (groupB.includes(lt)) {
+        aboveTopCenter += `<div class="lt-center">${lt}</div>`;
+      } else if (groupC.includes(lt)) {
+        const parts = lt.split('/');
+        const line1 = parts[0].trim();
+        const line2 = (parts[1] || '').trim();
+        aboveTopCenter += `<div class="lt-center lt-twoline"><div>${line1}</div><div>${line2}</div></div>`;
+      } else if (groupD.includes(lt)) {
+        aboveTopRight += `<div class="lt-right">${lt}</div>`;
+      }
     }
 
     const topHTML = topRows.map((row, ri) => `

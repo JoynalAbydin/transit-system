@@ -16,7 +16,7 @@ function normalizeAddress(text) {
  * mergeAcrossRecords:
  *   false (ডিফল্ট) → একই রেকর্ডের ভেতরে একই ঠিকানা সবসময় ১টি; কিন্তু আলাদা রেকর্ডের একই ঠিকানা আলাদা রো/ইনভেলাপ
  *   true           → আলাদা রেকর্ডের একই ঠিকানাও ১টি (শুধু মার্জে "একই ঠিকানা একত্র" টিক দিলে)
- * রিটার্ন: [{ nums, dates, address, letter_type }]  — প্রতিটি আলাদা ঠিকানার জন্য ১টি
+ * রিটার্ন: [{ nums, dates, address, letter_types }]  — প্রতিটি আলাদা ঠিকানার জন্য ১টি
  * ঠিকানা প্রথম যেখানে এসেছে রো সেই জায়গাতেই থাকে।
  */
 function buildRows(letters, mergeAcrossRecords = false) {
@@ -34,21 +34,21 @@ function buildRows(letters, mergeAcrossRecords = false) {
 
       let g = key ? byKey.get(key) : null;
       if (!g) {
-        g = { address: text, letter_type: letter.letter_type || '', parts: [], seen: new Set() };
+        g = { address: text, types: new Set(), parts: [], seen: new Set() };
         groups.push(g);
         if (key) byKey.set(key, g);
       }
       if (g.seen.has(li)) continue;          // একই চিঠিতে একই ঠিকানা দুবার থাকলে একবারই
       g.seen.add(li);
       g.parts.push({ nums, dates });
-      if (!g.letter_type && letter.letter_type) g.letter_type = letter.letter_type;
+      for (const t of (letter.letter_types || [letter.letter_type])) if (t) g.types.add(t);
     }
   });
 
   return groups.map(g => {
     if (g.parts.length === 1) {
       // একটিই চিঠি — আগের মতোই হুবহু
-      return { nums: g.parts[0].nums, dates: g.parts[0].dates, address: g.address, letter_type: g.letter_type };
+      return { nums: g.parts[0].nums, dates: g.parts[0].dates, address: g.address, letter_types: [...g.types] };
     }
     // একাধিক চিঠি — স্মারক ও তারিখ জোড়ায় জোড়ায় (ক, খ, গ…) যুক্ত হবে
     const nums = [], dates = [];
@@ -56,7 +56,7 @@ function buildRows(letters, mergeAcrossRecords = false) {
       const n = Math.max(p.nums.length, p.dates.length);
       for (let i = 0; i < n; i++) { nums.push(p.nums[i] || ''); dates.push(p.dates[i] || ''); }
     }
-    return { nums, dates, address: g.address, letter_type: g.letter_type };
+    return { nums, dates, address: g.address, letter_types: [...g.types] };
   });
 }
 

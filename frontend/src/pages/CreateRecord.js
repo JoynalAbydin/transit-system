@@ -104,7 +104,7 @@ const LETTER_TYPES = [
   { value: 'Top Secret', label: 'Top Secret' },
 ];
 
-const emptyGroup = () => ({ letter_numbers: [''], letter_dates: [''], addresses: [''], letter_type: '' });
+const emptyGroup = () => ({ letter_numbers: [''], letter_dates: [''], addresses: [''], letter_types: [''] });
 
 export default function CreateRecord() {
   const navigate = useNavigate();
@@ -135,6 +135,10 @@ export default function CreateRecord() {
   const removeAddress = i  => setGroup(g => ({ ...g, addresses: g.addresses.filter((_, j) => j !== i) }));
   const setAddress    = (i, v) => setGroup(g => { const a = [...g.addresses]; a[i] = v; return { ...g, addresses: a }; });
 
+  const addLetterType    = () => setGroup(g => ({ ...g, letter_types: [...g.letter_types, ''] }));
+  const removeLetterType = i  => setGroup(g => ({ ...g, letter_types: g.letter_types.filter((_, j) => j !== i) }));
+  const setLetterType    = (i, v) => setGroup(g => { const a = [...g.letter_types]; a[i] = v; return { ...g, letter_types: a }; });
+
   const addEntry = () => {
     if (!group.letter_numbers[0].trim()) { toast.error('পত্র নং দিন'); return; }
     if (!group.letter_dates[0])          { toast.error('পত্রের তারিখ দিন'); return; }
@@ -144,7 +148,7 @@ export default function CreateRecord() {
       letter_numbers: group.letter_numbers.filter(n => n.trim()),
       letter_dates:   group.letter_dates.filter(d => d.trim()),
       addresses:      group.addresses.filter(a => a.trim()),
-      letter_type:    group.letter_type
+      letter_types:   [...new Set(group.letter_types.filter(Boolean))]
     }]);
     setGroup(emptyGroup());
     toast.success('এন্ট্রি যোগ হয়েছে ✓');
@@ -158,7 +162,7 @@ export default function CreateRecord() {
       letter_numbers: [...e.letter_numbers],
       letter_dates:   [...e.letter_dates],
       addresses:      [...e.addresses],
-      letter_type:    e.letter_type || ''
+      letter_types:   e.letter_types.length ? [...e.letter_types] : ['']
     });
     setEditingIdx(idx);
     setTimeout(() => document.getElementById('entry-form')?.scrollIntoView({ behavior: 'smooth' }), 100);
@@ -172,7 +176,7 @@ export default function CreateRecord() {
       letter_numbers: group.letter_numbers.filter(n => n.trim()),
       letter_dates:   group.letter_dates.filter(d => d.trim()),
       addresses:      group.addresses.filter(a => a.trim()),
-      letter_type:    group.letter_type
+      letter_types:   [...new Set(group.letter_types.filter(Boolean))]
     } : e));
     setGroup(emptyGroup());
     setEditingIdx(null);
@@ -197,7 +201,7 @@ export default function CreateRecord() {
           letter_numbers: e.letter_numbers,
           letter_dates:   e.letter_dates,
           addresses:      e.addresses,
-          letter_type:    e.letter_type || ''
+          letter_types:   e.letter_types
         }))
       });
       if (status === 'draft') {
@@ -265,16 +269,27 @@ export default function CreateRecord() {
             <div className="flex-none">
               <label className="lbl mb-0">পত্র নং ও তারিখ *</label>
             </div>
-            <div className="flex-1 flex justify-center">
-              <select
-                value={group.letter_type}
-                onChange={e => setGroup(g => ({ ...g, letter_type: e.target.value }))}
-                className="border border-gray-200 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-blue-200 bg-white max-w-[220px] w-full"
-              >
-                {LETTER_TYPES.map(t => (
-                  <option key={t.value} value={t.value}>{t.label}</option>
-                ))}
-              </select>
+            <div className="flex-1 flex flex-col items-center gap-1">
+              {group.letter_types.map((type, i) => (
+                <div key={i} className="flex items-center gap-1 w-full justify-center">
+                  <select
+                    value={type}
+                    onChange={e => setLetterType(i, e.target.value)}
+                    className="border border-gray-200 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-blue-200 bg-white max-w-[220px] w-full"
+                  >
+                    {LETTER_TYPES.map(t => (
+                      <option key={t.value} value={t.value}>{t.label}</option>
+                    ))}
+                  </select>
+                  {i === 0 ? (
+                    <button type="button" onClick={addLetterType} title="আরেকটি ধরন যোগ করুন"
+                      className="w-6 h-6 flex-shrink-0 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold">＋</button>
+                  ) : (
+                    <button type="button" onClick={() => removeLetterType(i)} title="ধরন বাদ দিন"
+                      className="w-6 h-6 flex-shrink-0 text-red-400 hover:text-red-600 text-lg leading-none">×</button>
+                  )}
+                </div>
+              ))}
             </div>
             <div className="flex-none">
               <button onClick={addLetterNum}
@@ -389,7 +404,7 @@ export default function CreateRecord() {
                         <div key={i} className="text-xs bg-green-50 text-green-700 px-2 py-0.5 rounded mb-0.5 whitespace-pre-line">{a}</div>
                       ))}
                     </td>
-                    <td className="px-3 py-2 text-xs text-gray-500">{e.letter_type || '—'}</td>
+                    <td className="px-3 py-2 text-xs text-gray-500">{e.letter_types.join(', ') || '—'}</td>
                     <td className="px-3 py-2 text-center">
                       <div className="flex gap-1 justify-center">
                         <button onClick={() => editEntry(idx)} title="সম্পাদন"
