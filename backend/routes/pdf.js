@@ -53,7 +53,7 @@ function pairCSS(letterW, dateW) {
     /* পত্র নং ও তারিখ কলামের মাঝের খাড়া লাইন — রো-র পুরো উচ্চতা জুড়ে */
     .c-pair::after{content:'';position:absolute;top:0;bottom:0;left:${split};margin-left:-1px;border-left:1px solid #000;}
     .pair{display:flex;align-items:flex-start;line-height:1.3;}
-    .pair + .pair{border-top:1px solid #000;}
+    .pair + .pair{border-top:1px solid rgba(0,0,0,0.5);}  /* ভিতরের দাগ: 0.5 = ৫০% */
     .pair-num, .pair-date{padding:0 5px;min-width:0;overflow-wrap:break-word;}
     .pair-num{width:${split};word-break:break-all;}
     .pair-date{flex:1;}
