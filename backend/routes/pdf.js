@@ -33,6 +33,33 @@ function chunkArray(arr, size) {
   return chunks;
 }
 
+// ── পত্র নং + তারিখ জোড়া ──
+// প্রতিটি স্মারক ও তার তারিখ একই লাইনে থাকে; একাধিক হলে দুই কলাম জুড়ে
+// মাঝখানে একটি করে লাইন বসে (লাইনের আগে-পরে কোনো ফাঁকা নেই)।
+function pairHTML(nums, dates) {
+  const count = Math.max(nums.length, dates.length);
+  if (!count) return '';
+  const prefixed = prefixLetter(nums);
+  return Array.from({ length: count }, (_, i) =>
+    `<div class="pair"><div class="pair-num">${prefixed[i] || ''}</div><div class="pair-date">${formatDateBn(dates[i])}</div></div>`
+  ).join('');
+}
+
+// letterW, dateW: ঐ দুই কলামের প্রস্থ (%) — ভিতরের ভাগ হেডারের সাথে মিলে থাকে
+function pairCSS(letterW, dateW) {
+  const split = (letterW / (letterW + dateW) * 100).toFixed(3) + '%';
+  return `
+    .c-pair{position:relative;}
+    /* পত্র নং ও তারিখ কলামের মাঝের খাড়া লাইন — রো-র পুরো উচ্চতা জুড়ে */
+    .c-pair::after{content:'';position:absolute;top:0;bottom:0;left:${split};margin-left:-1px;border-left:1px solid #000;}
+    .pair{display:flex;align-items:flex-start;line-height:1.3;}
+    .pair + .pair{border-top:1px solid #000;}
+    .pair-num, .pair-date{padding:0 5px;min-width:0;overflow-wrap:break-word;}
+    .pair-num{width:${split};word-break:break-all;}
+    .pair-date{flex:1;}
+  `;
+}
+
 // ── Turso async fetchFull ──
 async function fetchFull(db, recordId) {
   const row = await db.execute({ sql: 'SELECT * FROM records WHERE id = ?', args: [recordId] });
@@ -203,23 +230,11 @@ function generateTransitHTML(record, letters, rowsPerPage = 6, mergeAcrossRecord
     .c-serial{width:${COL.serial};flex-shrink:0;text-align:center;}
     .c-letter{width:${COL.letter};flex-shrink:0;word-break:break-all;}
     .c-date  {width:${COL.date};flex-shrink:0;}
+    .cell.c-pair{width:${parseFloat(COL.letter) + parseFloat(COL.date)}%;flex-shrink:0;padding:3px 0;}
     .c-addr  {width:${COL.addr};flex-shrink:0;word-break:break-word;}
     .c-sig   {width:${COL.sig};flex-shrink:0;}
 
-    /* ── stacked: zero gap, compact line-height ── */
-    .stacked{
-      display:flex;
-      flex-direction:column;
-      width:100%;
-    }
-    .stacked div{
-      margin:0;
-      padding:0;
-      line-height:1.3;
-      word-break:break-all;
-      overflow-wrap:break-word;
-      width:100%;
-    }
+    ${pairCSS(parseFloat(COL.letter), parseFloat(COL.date))}
 
     /* ── নিচের ফাঁকা জায়গা (স্বাক্ষরের জন্য) ── */
     .bottom-space{height:${BOTTOM_PT}pt;flex-shrink:0;}
@@ -234,20 +249,12 @@ function generateTransitHTML(record, letters, rowsPerPage = 6, mergeAcrossRecord
   const pagesHTML = pages.map((pageRows, pi) => {
     const rowsHTML = pageRows.map(r => {
       const serialCell    = r.serial !== null ? `${toBn(r.serial)}।` : '';
-      const prefixedNums  = prefixLetter(r.nums);
-      const letterCell    = r.nums.length
-        ? `<div class="stacked">${prefixedNums.map(n=>`<div style="word-break:break-all;overflow-wrap:break-word;">${n}</div>`).join('')}</div>`
-        : '';
-      const dateCell      = r.dates.length
-        ? `<div class="stacked">${r.dates.map(d=>`<div>${formatDateBn(d)}</div>`).join('')}</div>`
-        : '';
       const addrCell      = r.address ? r.address.replace(/\n/g,'<br>') : '';
 
       /* row HTML: tr/td → div.row / div.cell */
       return `<div class="row">
         <div class="cell c-serial">${serialCell}</div>
-        <div class="cell c-letter">${letterCell}</div>
-        <div class="cell c-date">${dateCell}</div>
+        <div class="cell c-pair">${pairHTML(r.nums, r.dates)}</div>
         <div class="cell c-addr">${addrCell}</div>
         <div class="cell c-sig"></div>
       </div>`;
@@ -334,10 +341,9 @@ function generateSignalTransitHTML(record, letters, mergeAcrossRecords = false) 
     }
     th{font-weight:bold;text-align:center;background:#efefef;vertical-align:middle;padding:4px 5px;}
     td.c-serial{text-align:center;}
-    td.c-letter{word-break:break-all;}
-
-    .stacked{display:flex;flex-direction:column;width:100%;}
-    .stacked div{margin:0;padding:0;line-height:1.3;word-break:break-all;overflow-wrap:break-word;width:100%;}
+    td.cell.c-pair{padding:${CELL_PAD_Y}px 0;}
+    ${pairCSS(parseFloat(COL.letter), parseFloat(COL.date))}
+    td.c-pair::after{margin-left:0;}
 
     /* স্বাক্ষর (tfoot) */
     .sign-space{height:${SIGN_SPACE_PT}pt;}
@@ -346,18 +352,10 @@ function generateSignalTransitHTML(record, letters, mergeAcrossRecords = false) 
   `;
 
   const rowsHTML = rows.map(r => {
-    const prefixedNums = prefixLetter(r.nums);
-    const letterCell = r.nums.length
-      ? `<div class="stacked">${prefixedNums.map(n => `<div>${n}</div>`).join('')}</div>`
-      : '';
-    const dateCell = r.dates.length
-      ? `<div class="stacked">${r.dates.map(d => `<div>${formatDateBn(d)}</div>`).join('')}</div>`
-      : '';
     const addrCell = r.address ? r.address.replace(/\n/g, '<br>') : '';
     return `<tr>
       <td class="cell c-serial">${toBn(r.serial)}।</td>
-      <td class="cell c-letter">${letterCell}</td>
-      <td class="cell c-date">${dateCell}</td>
+      <td class="cell c-pair" colspan="2">${pairHTML(r.nums, r.dates)}</td>
       <td class="cell c-addr">${addrCell}</td>
       <td class="cell c-sig"></td>
     </tr>`;
